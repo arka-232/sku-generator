@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SKU Generator</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header>
+  <div class="wrap bar">
+    <h1>SKU Generator</h1>
+    <dl class="stats">
+      <div><dt>Products</dt><dd>{{ products|length }}</dd></div>
+      <div><dt>Categories used</dt><dd>{{ used_categories|length }} of {{ categories|length }}</dd></div>
+      <div><dt>Latest SKU</dt><dd class="code">{{ products[0].sku if products else "None yet" }}</dd></div>
+    </dl>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="top">
+
+    <!-- INPUT FORM -->
+    <section class="panel">
+      <h2>Add a product</h2>
+
+      {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+      <form method="post" action="{{ url_for('generate') }}">
+        <label>Category
+          <select name="category" id="category">
+            {% for key, category in categories.items() %}
+            <option value="{{ key }}" {% if form.get('category') == key %}selected{% endif %}>{{ category.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+
+        <div class="pair">
+          <label>Product name <input name="name" value="{{ form.get('name', '') }}" required></label>
+          <label>Brand <input name="brand" value="{{ form.get('brand', '') }}" required></label>
+        </div>
+
+        <!-- One group of fields per category. JavaScript shows only one. -->
+        {% for key, category in categories.items() %}
+        <fieldset data-category="{{ key }}">
+          {% for question, kind in category.questions %}
+          {% set field = "answer_" ~ loop.index0 %}
+          {% set typed = form.get(field, '') if form.get('category') == key else '' %}
+          <label>{{ question }}
+            {% if kind == "cloth_size" %}
+            <select name="{{ field }}">
+              {% for size in ["S", "M", "L", "XL", "XXL"] %}
+              <option {% if typed == size %}selected{% endif %}>{{ size }}</option>
+              {% endfor %}
+            </select>
+            {% else %}
+            <input name="{{ field }}" value="{{ typed }}" {% if kind == "color" %}list="colors"{% endif %} required>
+            {% endif %}
+          </label>
+          {% endfor %}
+        </fieldset>
+        {% endfor %}
+
+        <datalist id="colors">
+          {% for color in colors %}<option value="{{ color|title }}">{% endfor %}
+        </datalist>
+
+        <button type="submit" class="primary">Generate SKU</button>
+      </form>
+    </section>
+
+    <!-- RESULT AND HISTORY -->
+    <div class="side">
+      <section class="tag" aria-live="polite">
+        {% if result %}
+          <h2>{{ "Already saved" if already else "Your new SKU" }}</h2>
+          <p class="for">{{ result.name }} by {{ result.brand }}</p>
+          <ol class="parts">
+            {% for label, code in result.parts %}
+            <li><strong>{{ code }}</strong><span>{{ label }}</span></li>
+            {% endfor %}
+          </ol>
+          <div class="stripes" aria-hidden="true"></div>
+          <button class="copy" data-sku="{{ result.sku }}">Copy SKU</button>
+        {% else %}
+          <h2>Your SKU will appear here</h2>
+          <p class="for">Fill in the form, then press Generate SKU.</p>
+          <div class="stripes" aria-hidden="true"></div>
+        {% endif %}
+      </section>
+
+      <section class="panel">
+        <h2>Recent history</h2>
+        {% if products %}
+        <ul class="history">
+          {% for product in products[:5] %}
+          <li>
+            <div><span class="code">{{ product.sku }}</span><small>{{ product.time }}</small></div>
+            <button class="copy small" data-sku="{{ product.sku }}">Copy</button>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="empty">SKUs you generate will be listed here.</p>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+
+  <!-- PRODUCT TABLE -->
+  <section class="panel">
+    <div class="table-head">
+      <h2>All products</h2>
+      <input type="search" id="search" placeholder="Search name, brand or SKU" aria-label="Search products">
+      <select id="filter" aria-label="Filter by category">
+        <option value="">All categories</option>
+        {% for name in used_categories %}<option>{{ name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>SKU</th><th>Product</th><th>Brand</th><th>Category</th><th>Added</th><th>Actions</th></tr></thead>
+        <tbody>
+          {% for product in products %}
+          <tr data-category="{{ product.category }}" data-text="{{ (product.sku ~ ' ' ~ product.name ~ ' ' ~ product.brand)|lower }}">
+            <td class="code">{{ product.sku }}</td>
+            <td>{{ product.name }}</td>
+            <td>{{ product.brand }}</td>
+            <td>{{ product.category }}</td>
+            <td>{{ product.time }}</td>
+            <td class="actions">
+              <button class="copy small" data-sku="{{ product.sku }}">Copy</button>
+              <form method="post" action="{{ url_for('delete') }}" class="delete">
+                <input type="hidden" name="sku" value="{{ product.sku }}">
+                <button class="small danger">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="empty" id="no-rows" {% if products %}hidden{% endif %}>
+      {{ "No products match your search." if products else "No products yet. Add your first one above." }}
+    </p>
+  </section>
+</main>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
